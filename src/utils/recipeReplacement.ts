@@ -1,4 +1,5 @@
-import type { PantryItem, Recipe, Ingredient } from '../types';
+import type { PantryItem, Recipe, Ingredient, MealPlan } from '../types';
+import { generateId } from './idGenerator';
 
 // Punctuation stripped from names before matching. Built from a string (rather
 // than a regex literal) so the set can include "/" without escaping and without
@@ -51,3 +52,15 @@ export const buildMiniPantry = (recipe: Recipe, pantryItems: PantryItem[]): Pant
  */
 export const recomputeShoppingList = (recipes: Recipe[]): Ingredient[] =>
     recipes.flatMap(r => r.missingIngredients ?? []);
+
+/**
+ * Puts the pinned recipes in front of a freshly generated plan. The new
+ * recipes get fresh ids, because the model numbers its own ("recipe_1") and
+ * would otherwise collide with a pinned one. The pinned recipes keep their
+ * shopping entries as they were, so a checkmark on one of them survives; the
+ * new part keeps the model's aggregated list.
+ */
+export const mergeWithPinned = (plan: MealPlan, pinned: Recipe[]): MealPlan => ({
+    recipes: [...pinned, ...plan.recipes.map(r => ({ ...r, id: generateId() }))],
+    shoppingList: [...recomputeShoppingList(pinned), ...plan.shoppingList],
+});
