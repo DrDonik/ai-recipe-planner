@@ -601,7 +601,7 @@ function App() {
    * timeout ceiling something the user can reason about instead of guess at;
    * the Copy-Paste route measures nothing and passes none.
    */
-  const announceMealPlan = useCallback((previousMealPlan: MealPlan | null, previousShoppingChecks: string | null, durationMs?: number) => {
+  const announceMealPlan = useCallback((previousMealPlan: MealPlan | null, previousShoppingChecks: string | null, previousPins: string[], durationMs?: number) => {
     // Appended at the call site rather than folded into the key: the seconds
     // read the same in all four languages, and the undo's accessible name
     // stays derived from the bare sentence so it is not read out with them.
@@ -616,17 +616,22 @@ function App() {
         ariaLabel: `${t.undo.action} ${t.undo.mealPlanReplaced.toLowerCase()}`,
         onClick: () => {
           setMealPlan(previousMealPlan);
-          if (previousShoppingChecks !== null) {
-            localStorage.setItem(STORAGE_KEYS.SHOPPING_LIST_CHECKED, previousShoppingChecks);
-          } else {
-            localStorage.removeItem(STORAGE_KEYS.SHOPPING_LIST_CHECKED);
+          setPinnedRecipeIds(previousPins);
+          // Through the hook's channel: with a pin the shopping list keeps its
+          // first recipe and is not remounted, so it would not re-read storage.
+          let checks: unknown;
+          try {
+            checks = previousShoppingChecks === null ? undefined : JSON.parse(previousShoppingChecks);
+          } catch {
+            checks = undefined; // Malformed backup — restore no checkmarks.
           }
+          writeLocalStorageExternal(STORAGE_KEYS.SHOPPING_LIST_CHECKED, checks);
           clearNotification();
         }
       } : undefined,
       timeout: 5000
     });
-  }, [showNotification, clearNotification, setMealPlan, t.undo.mealPlanReplaced, t.undo.action]);
+  }, [showNotification, clearNotification, setMealPlan, setPinnedRecipeIds, t.undo.mealPlanReplaced, t.undo.action]);
 
   /**
    * Commits a generated plan behind the pinned recipes. Checkmarks are only
@@ -687,6 +692,7 @@ function App() {
     // Don't clear mealPlan here - preserve it on failure so user doesn't lose their previous plan
     const previousMealPlan = mealPlan;
     const previousShoppingChecks = localStorage.getItem(STORAGE_KEYS.SHOPPING_LIST_CHECKED);
+    const previousPins = pinnedRecipeIds;
     const controller = new AbortController();
     generateAbortRef.current = controller;
     userAbortedRef.current = false;
@@ -706,7 +712,7 @@ function App() {
       });
       const durationMs = performance.now() - startedAt;
       commitMealPlan(plan);
-      announceMealPlan(previousMealPlan, previousShoppingChecks, durationMs);
+      announceMealPlan(previousMealPlan, previousShoppingChecks, previousPins, durationMs);
     } catch (err: unknown) {
       // User-initiated cancel: silently revert to ready state, keep previous plan
       if (userAbortedRef.current && err instanceof Error && err.name === 'AbortError') return;
@@ -718,7 +724,7 @@ function App() {
       userAbortedRef.current = false;
       setLoading(false);
     }
-  }, [pantryItems, spices, appliances, styleWishes, plannedRecipes, ownRecipes, pinnedRecipes, forecast, useCopyPaste, apiKey, people, meals, diet, language, t, setCopyPastePrompt, setShowCopyPasteDialog, showNotification, clearNotification, commitMealPlan, mealPlan, announceMealPlan]);
+  }, [pantryItems, spices, appliances, styleWishes, plannedRecipes, ownRecipes, pinnedRecipes, pinnedRecipeIds, forecast, useCopyPaste, apiKey, people, meals, diet, language, t, setCopyPastePrompt, setShowCopyPasteDialog, showNotification, clearNotification, commitMealPlan, mealPlan, announceMealPlan]);
 
   const handleCancelGenerate = useCallback(() => {
     if (!generateAbortRef.current) return;
@@ -732,18 +738,19 @@ function App() {
     clearNotification();
     const previousMealPlan = mealPlan;
     const previousShoppingChecks = localStorage.getItem(STORAGE_KEYS.SHOPPING_LIST_CHECKED);
+    const previousPins = pinnedRecipeIds;
 
     try {
       const plan = parseRecipeResponse(response, t.errors);
       commitMealPlan(plan);
-      announceMealPlan(previousMealPlan, previousShoppingChecks);
+      announceMealPlan(previousMealPlan, previousShoppingChecks, previousPins);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : t.parseError;
       showNotification({ message, type: 'error' });
     } finally {
       setLoading(false);
     }
-  }, [t.errors, t.parseError, commitMealPlan, clearNotification, showNotification, setShowCopyPasteDialog, mealPlan, announceMealPlan]);
+  }, [t.errors, t.parseError, commitMealPlan, clearNotification, showNotification, setShowCopyPasteDialog, mealPlan, pinnedRecipeIds, announceMealPlan]);
 
   const handleCopyPasteCancel = useCallback(() => {
     setShowCopyPasteDialog(false);
