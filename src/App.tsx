@@ -621,7 +621,8 @@ function App() {
           // first recipe and is not remounted, so it would not re-read storage.
           let checks: unknown;
           try {
-            checks = previousShoppingChecks === null ? undefined : JSON.parse(previousShoppingChecks);
+            const parsed: unknown = previousShoppingChecks === null ? undefined : JSON.parse(previousShoppingChecks);
+            checks = Array.isArray(parsed) ? parsed : undefined;
           } catch {
             checks = undefined; // Malformed backup — restore no checkmarks.
           }
