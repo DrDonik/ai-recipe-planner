@@ -603,7 +603,7 @@ function App() {
    * timeout ceiling something the user can reason about instead of guess at;
    * the Copy-Paste route measures nothing and passes none.
    */
-  const announceMealPlan = useCallback((previousMealPlan: MealPlan | null, previousShoppingChecks: string | null, previousPins: string[], durationMs?: number) => {
+  const announceMealPlan = useCallback((previousMealPlan: MealPlan | null, revertCommit: () => void, durationMs?: number) => {
     // Appended at the call site rather than folded into the key: the seconds
     // read the same in all four languages, and the undo's accessible name
     // stays derived from the bare sentence so it is not read out with them.
@@ -618,39 +618,45 @@ function App() {
         ariaLabel: `${t.undo.action} ${t.undo.mealPlanReplaced.toLowerCase()}`,
         onClick: () => {
           setMealPlan(previousMealPlan);
-          setPinnedRecipeIds(previousPins);
-          // Through the hook's channel: with a pin the shopping list keeps its
-          // first recipe and is not remounted, so it would not re-read storage.
-          let checks: unknown;
-          try {
-            const parsed: unknown = previousShoppingChecks === null ? undefined : JSON.parse(previousShoppingChecks);
-            checks = Array.isArray(parsed) ? parsed : undefined;
-          } catch {
-            checks = undefined; // Malformed backup — restore no checkmarks.
-          }
-          writeLocalStorageExternal(STORAGE_KEYS.SHOPPING_LIST_CHECKED, checks);
+          revertCommit();
           clearNotification();
         }
       } : undefined,
       timeout: 5000
     });
-  }, [showNotification, clearNotification, setMealPlan, setPinnedRecipeIds, t.undo.mealPlanReplaced, t.undo.action]);
+  }, [showNotification, clearNotification, setMealPlan, t.undo.mealPlanReplaced, t.undo.action]);
 
   /**
    * Commits a generated plan behind the pinned recipes. Checkmarks are only
    * cleared when nothing was pinned: the pinned recipes' shopping entries stay
    * as they were, and so do their checks, as with a single-recipe replacement.
+   *
+   * Returns what the undo needs to take back exactly what this commit did to
+   * pins and checkmarks, and nothing else: a pin or a check changed while the
+   * request ran, or after it landed, is the user's own and survives the undo.
    */
-  const commitMealPlan = useCallback((plan: MealPlan): string[] => {
-    // The pins as they stand right before this commit prunes them, for the
-    // undo: a pin set or cleared while the request ran is the user's latest
-    // word on it, and undoing the generation should not undo that click too.
-    const previousPins = pinnedRecipeIdsRef.current;
+  const commitMealPlan = useCallback((plan: MealPlan): (() => void) => {
     const pinned = pinnedRecipesRef.current;
+    const keptIds = pinned.map(r => r.id);
+    const prunedPins = pinnedRecipeIdsRef.current.filter(id => !keptIds.includes(id));
+    const clearedChecks = pinned.length === 0 ? localStorage.getItem(STORAGE_KEYS.SHOPPING_LIST_CHECKED) : null;
     setMealPlan(mergeWithPinned(plan, pinned));
-    setPinnedRecipeIds(pinned.map(r => r.id));
+    setPinnedRecipeIds(keptIds);
     if (pinned.length === 0) localStorage.removeItem(STORAGE_KEYS.SHOPPING_LIST_CHECKED);
-    return previousPins;
+    return () => {
+      if (prunedPins.length > 0) {
+        setPinnedRecipeIds(prev => [...prev, ...prunedPins.filter(id => !prev.includes(id))]);
+      }
+      if (clearedChecks === null) return;
+      try {
+        const parsed: unknown = JSON.parse(clearedChecks);
+        // Through the hook's channel, so a mounted list re-reads it.
+        if (Array.isArray(parsed)) writeLocalStorageExternal(STORAGE_KEYS.SHOPPING_LIST_CHECKED, parsed);
+      } catch {
+        // Malformed backup, or storage full: the plan and pins are back, and
+        // the checkmarks stay cleared rather than failing the whole undo.
+      }
+    };
   }, [setMealPlan, setPinnedRecipeIds]);
 
   const handleGenerate = useCallback(async () => {
@@ -699,7 +705,6 @@ function App() {
     clearNotification();
     // Don't clear mealPlan here - preserve it on failure so user doesn't lose their previous plan
     const previousMealPlan = mealPlan;
-    const previousShoppingChecks = localStorage.getItem(STORAGE_KEYS.SHOPPING_LIST_CHECKED);
     const controller = new AbortController();
     generateAbortRef.current = controller;
     userAbortedRef.current = false;
@@ -718,8 +723,7 @@ function App() {
         externalSignal: controller.signal,
       });
       const durationMs = performance.now() - startedAt;
-      const previousPins = commitMealPlan(plan);
-      announceMealPlan(previousMealPlan, previousShoppingChecks, previousPins, durationMs);
+      announceMealPlan(previousMealPlan, commitMealPlan(plan), durationMs);
     } catch (err: unknown) {
       // User-initiated cancel: silently revert to ready state, keep previous plan
       if (userAbortedRef.current && err instanceof Error && err.name === 'AbortError') return;
@@ -744,12 +748,10 @@ function App() {
     setLoading(true);
     clearNotification();
     const previousMealPlan = mealPlan;
-    const previousShoppingChecks = localStorage.getItem(STORAGE_KEYS.SHOPPING_LIST_CHECKED);
 
     try {
       const plan = parseRecipeResponse(response, t.errors);
-      const previousPins = commitMealPlan(plan);
-      announceMealPlan(previousMealPlan, previousShoppingChecks, previousPins);
+      announceMealPlan(previousMealPlan, commitMealPlan(plan));
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : t.parseError;
       showNotification({ message, type: 'error' });
