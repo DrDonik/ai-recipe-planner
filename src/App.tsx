@@ -75,6 +75,11 @@ function App() {
     () => mealPlan?.recipes.filter(r => pinnedRecipeIds.includes(r.id)) ?? [],
     [mealPlan, pinnedRecipeIds]
   );
+  // Read at commit rather than captured at click: a direct generation runs
+  // long enough for the user to pin or unpin in the meantime, and the plan
+  // should keep what is pinned when it lands, not what was pinned when it began.
+  const pinnedRecipesRef = useRef(pinnedRecipes);
+  useEffect(() => { pinnedRecipesRef.current = pinnedRecipes; }, [pinnedRecipes]);
   const togglePin = useCallback((recipeId: string) => {
     setPinnedRecipeIds(prev => prev.includes(recipeId) ? prev.filter(id => id !== recipeId) : [...prev, recipeId]);
   }, [setPinnedRecipeIds]);
@@ -629,10 +634,11 @@ function App() {
    * as they were, and so do their checks, as with a single-recipe replacement.
    */
   const commitMealPlan = useCallback((plan: MealPlan) => {
-    setMealPlan(mergeWithPinned(plan, pinnedRecipes));
-    setPinnedRecipeIds(pinnedRecipes.map(r => r.id));
-    if (pinnedRecipes.length === 0) localStorage.removeItem(STORAGE_KEYS.SHOPPING_LIST_CHECKED);
-  }, [pinnedRecipes, setMealPlan, setPinnedRecipeIds]);
+    const pinned = pinnedRecipesRef.current;
+    setMealPlan(mergeWithPinned(plan, pinned));
+    setPinnedRecipeIds(pinned.map(r => r.id));
+    if (pinned.length === 0) localStorage.removeItem(STORAGE_KEYS.SHOPPING_LIST_CHECKED);
+  }, [setMealPlan, setPinnedRecipeIds]);
 
   const handleGenerate = useCallback(async () => {
     // Flush any pending input from PantryInput, StyleWish, SpiceRack or KitchenAppliances before generating
