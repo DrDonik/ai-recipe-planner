@@ -35,6 +35,7 @@ export const STORAGE_KEYS = {
     SHOPPING_LIST_CHECKED: 'shopping_list_checked',
     SHOPPING_LIST_CHECKED_SHARED: 'shopping_list_checked_shared',
     MEAL_PLAN: 'meal_plan',
+    PINNED_RECIPE_IDS: 'pinned_recipe_ids',
     WELCOME_DISMISSED: 'welcome_dismissed',
     PANTRY_ITEMS: 'pantry_items',
     GIST_TOKEN: 'gist_sync_token',
@@ -82,6 +83,7 @@ export const SYNCED_STORAGE_KEYS: readonly string[] = [
     STORAGE_KEYS.PLANNED_RECIPES,
     STORAGE_KEYS.OWN_RECIPES,
     STORAGE_KEYS.MEAL_PLAN,
+    STORAGE_KEYS.PINNED_RECIPE_IDS,
     STORAGE_KEYS.SHOPPING_LIST_CHECKED,
     STORAGE_KEYS.STORAGE_TIPS_CACHE,
 ] as const;

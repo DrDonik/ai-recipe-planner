@@ -20,7 +20,7 @@ import type { PantryItem, MealPlan, Recipe, Ingredient, Notification } from './t
 import { useLocalStorage, writeLocalStorageExternal } from './hooks/useLocalStorage';
 import { useKitchens } from './hooks/useKitchens';
 import { useWeather } from './hooks/useWeather';
-import { buildMiniPantry, recomputeShoppingList } from './utils/recipeReplacement';
+import { buildMiniPantry, recomputeShoppingList, mergeWithPinned } from './utils/recipeReplacement';
 import { generateId } from './utils/idGenerator';
 import { generateShareUrl } from './utils/sharing';
 import { parseSharedUrlParams } from './utils/sharedUrlParams';
@@ -68,6 +68,16 @@ function App() {
   const [shoppingListMinimized, setShoppingListMinimized, shoppingListMinPersistError] = useLocalStorage<boolean>(STORAGE_KEYS.SHOPPING_LIST_MINIMIZED, false);
   const [recipeMissingIngredientsMinimized, setRecipeMissingIngredientsMinimized, recipeMissingMinPersistError] = useLocalStorage<boolean>(STORAGE_KEYS.RECIPE_MISSING_INGREDIENTS_MINIMIZED, false);
   const [mealPlan, setMealPlan, mealPlanPersistError] = useLocalStorage<MealPlan | null>(STORAGE_KEYS.MEAL_PLAN, null);
+  // Pinned recipes survive the next generation: it plans around them instead
+  // of replacing them. Ids of recipes no longer in the plan are pruned there.
+  const [pinnedRecipeIds, setPinnedRecipeIds, pinnedPersistError] = useLocalStorage<string[]>(STORAGE_KEYS.PINNED_RECIPE_IDS, []);
+  const pinnedRecipes = useMemo(
+    () => mealPlan?.recipes.filter(r => pinnedRecipeIds.includes(r.id)) ?? [],
+    [mealPlan, pinnedRecipeIds]
+  );
+  const togglePin = useCallback((recipeId: string) => {
+    setPinnedRecipeIds(prev => prev.includes(recipeId) ? prev.filter(id => id !== recipeId) : [...prev, recipeId]);
+  }, [setPinnedRecipeIds]);
 
   // Parse URL params once at mount. Feeds the view initializers below so
   // shared-link routing happens on the first render (no double-render). The
@@ -261,7 +271,7 @@ function App() {
     appliancesPersistError || headerMinPersistError || optionsMinPersistError || pantryMinPersistError ||
     spiceRackMinPersistError || kitchenAppliancesMinPersistError || shoppingListMinPersistError ||
     recipeMissingMinPersistError || mealPlanPersistError || shoppingListCheckedPersistError ||
-    kitchenProfiles.persistError;
+    pinnedPersistError || kitchenProfiles.persistError;
 
   useEffect(() => {
     if (anyPersistError && !storageErrorShownRef.current) {
@@ -613,6 +623,17 @@ function App() {
     });
   }, [showNotification, clearNotification, setMealPlan, t.undo.mealPlanReplaced, t.undo.action]);
 
+  /**
+   * Commits a generated plan behind the pinned recipes. Checkmarks are only
+   * cleared when nothing was pinned: the pinned recipes' shopping entries stay
+   * as they were, and so do their checks, as with a single-recipe replacement.
+   */
+  const commitMealPlan = useCallback((plan: MealPlan) => {
+    setMealPlan(mergeWithPinned(plan, pinnedRecipes));
+    setPinnedRecipeIds(pinnedRecipes.map(r => r.id));
+    if (pinnedRecipes.length === 0) localStorage.removeItem(STORAGE_KEYS.SHOPPING_LIST_CHECKED);
+  }, [pinnedRecipes, setMealPlan, setPinnedRecipeIds]);
+
   const handleGenerate = useCallback(async () => {
     // Flush any pending input from PantryInput, StyleWish, SpiceRack or KitchenAppliances before generating
     const pendingItem = pantryInputRef.current?.flushPendingInput();
@@ -641,6 +662,7 @@ function App() {
         styleWishes: styleWishesToUse,
         plannedRecipes: plannedRecipesToUse,
         ownRecipes,
+        keptRecipes: pinnedRecipes,
         weather: forecast,
       });
       setCopyPastePrompt(prompt);
@@ -671,14 +693,13 @@ function App() {
         styleWishes: styleWishesToUse,
         plannedRecipes: plannedRecipesToUse,
         ownRecipes,
+        keptRecipes: pinnedRecipes,
         weather: forecast,
         errorTranslations: t.errors,
         externalSignal: controller.signal,
       });
       const durationMs = performance.now() - startedAt;
-      setMealPlan(plan);
-      // Clear shopping list checkmarks when generating a new meal plan (scenario 9)
-      localStorage.removeItem(STORAGE_KEYS.SHOPPING_LIST_CHECKED);
+      commitMealPlan(plan);
       announceMealPlan(previousMealPlan, previousShoppingChecks, durationMs);
     } catch (err: unknown) {
       // User-initiated cancel: silently revert to ready state, keep previous plan
@@ -691,7 +712,7 @@ function App() {
       userAbortedRef.current = false;
       setLoading(false);
     }
-  }, [pantryItems, spices, appliances, styleWishes, plannedRecipes, ownRecipes, forecast, useCopyPaste, apiKey, people, meals, diet, language, t, setCopyPastePrompt, setShowCopyPasteDialog, showNotification, clearNotification, setMealPlan, mealPlan, announceMealPlan]);
+  }, [pantryItems, spices, appliances, styleWishes, plannedRecipes, ownRecipes, pinnedRecipes, forecast, useCopyPaste, apiKey, people, meals, diet, language, t, setCopyPastePrompt, setShowCopyPasteDialog, showNotification, clearNotification, commitMealPlan, mealPlan, announceMealPlan]);
 
   const handleCancelGenerate = useCallback(() => {
     if (!generateAbortRef.current) return;
@@ -708,8 +729,7 @@ function App() {
 
     try {
       const plan = parseRecipeResponse(response, t.errors);
-      setMealPlan(plan);
-      localStorage.removeItem(STORAGE_KEYS.SHOPPING_LIST_CHECKED);
+      commitMealPlan(plan);
       announceMealPlan(previousMealPlan, previousShoppingChecks);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : t.parseError;
@@ -717,7 +737,7 @@ function App() {
     } finally {
       setLoading(false);
     }
-  }, [t.errors, t.parseError, setMealPlan, clearNotification, showNotification, setShowCopyPasteDialog, mealPlan, announceMealPlan]);
+  }, [t.errors, t.parseError, commitMealPlan, clearNotification, showNotification, setShowCopyPasteDialog, mealPlan, announceMealPlan]);
 
   const handleCopyPasteCancel = useCallback(() => {
     setShowCopyPasteDialog(false);
@@ -998,6 +1018,8 @@ function App() {
                         index={index}
                         showOpenInNewTab={true}
                         onDelete={() => deleteRecipe(recipe.id)}
+                        isPinned={pinnedRecipeIds.includes(recipe.id)}
+                        onTogglePin={() => togglePin(recipe.id)}
                         onViewSingle={() => openRecipeView(recipe)}
                         missingIngredientsMinimized={recipeMissingIngredientsMinimized}
                         onToggleMissingIngredientsMinimize={handleToggleRecipeMissingIngredientsMinimize}

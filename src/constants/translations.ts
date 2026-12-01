@@ -179,6 +179,7 @@ export const translations = {
         keepScreenOn: "Keep screen on",
         screenKeptOn: "Screen kept on",
         deleteRecipe: "Delete recipe",
+        pinRecipe: "Pin recipe",
         timers: {
             title: "Timers",
             startAria: "tap to start a timer",
@@ -563,6 +564,7 @@ export const translations = {
         keepScreenOn: "Bildschirm anlassen",
         screenKeptOn: "Bildschirm bleibt an",
         deleteRecipe: "Rezept löschen",
+        pinRecipe: "Rezept anheften",
         timers: {
             title: "Timer",
             startAria: "tippen, um einen Timer zu starten",
@@ -947,6 +949,7 @@ export const translations = {
         keepScreenOn: "Garder l'écran allumé",
         screenKeptOn: "Écran maintenu allumé",
         deleteRecipe: "Supprimer la recette",
+        pinRecipe: "Épingler la recette",
         timers: {
             title: "Minuteurs",
             startAria: "appuyez pour démarrer un minuteur",
@@ -1331,6 +1334,7 @@ export const translations = {
         keepScreenOn: "Mantener pantalla encendida",
         screenKeptOn: "Pantalla mantenida encendida",
         deleteRecipe: "Eliminar receta",
+        pinRecipe: "Fijar receta",
         timers: {
             title: "Temporizadores",
             startAria: "toca para iniciar un temporizador",

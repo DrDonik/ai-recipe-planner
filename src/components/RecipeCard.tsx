@@ -1,5 +1,5 @@
 import React, { useMemo, useCallback } from 'react';
-import { Clock, Users, ChefHat, AlertCircle, Maximize, Sun, SunDim, Trash2, ListChecks, X, Lightbulb, ChevronUp, ChevronDown, Image as ImageIcon, Loader2, RefreshCw } from 'lucide-react';
+import { Clock, Users, ChefHat, AlertCircle, Maximize, Sun, SunDim, Trash2, ListChecks, X, Lightbulb, ChevronUp, ChevronDown, Image as ImageIcon, Loader2, RefreshCw, Pin } from 'lucide-react';
 import { motion } from 'framer-motion';
 import type { Recipe, Notification } from '../types';
 import { useSettings } from '../contexts/SettingsContext';
@@ -36,6 +36,12 @@ interface RecipeCardProps {
      * single recipe. Passed only in direct-API mode (mirrors image generation).
      */
     onReplace?: () => void;
+    /**
+     * When provided, the card shows a Pin toggle. A pinned recipe is kept by
+     * the next generation, which plans around it instead of replacing it.
+     */
+    onTogglePin?: () => void;
+    isPinned?: boolean;
     isImageLoading?: boolean;
     imageError?: string;
     /**
@@ -51,7 +57,7 @@ interface RecipeCardProps {
     deleteNotification?: Notification | null;
 }
 
-export const RecipeCard: React.FC<RecipeCardProps> = ({ recipe, index, showOpenInNewTab = false, isStandalone = false, wakeLock, onDelete, onViewSingle, onClose, missingIngredientsMinimized = false, onToggleMissingIngredientsMinimize, onGenerateImage, onRemoveImage, onReplace, isImageLoading = false, imageError, imageUrl, pendingDelete = false, deleteNotification }) => {
+export const RecipeCard: React.FC<RecipeCardProps> = ({ recipe, index, showOpenInNewTab = false, isStandalone = false, wakeLock, onDelete, onViewSingle, onClose, missingIngredientsMinimized = false, onToggleMissingIngredientsMinimize, onGenerateImage, onRemoveImage, onReplace, onTogglePin, isPinned = false, isImageLoading = false, imageError, imageUrl, pendingDelete = false, deleteNotification }) => {
     const { t } = useSettings();
     // Crossed-off ingredients and the highlighted step live in a shared,
     // in-memory store keyed by recipe identity, so progress survives closing
@@ -225,6 +231,20 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({ recipe, index, showOpenI
                             aria-pressed={wakeLock.isActive}
                         >
                             {wakeLock.isActive ? <Sun size={16} /> : <SunDim size={16} />}
+                        </button>
+                    )}
+                    {onTogglePin && (
+                        <button
+                            onClick={onTogglePin}
+                            className={`p-2 rounded-full transition-colors flex items-center justify-center ${
+                                isPinned
+                                    ? 'bg-primary/20 text-primary hover:bg-primary/30'
+                                    : 'bg-white/50 hover:bg-white/80 dark:bg-black/20 dark:hover:bg-black/40 text-text-muted hover:text-primary'
+                            }`}
+                            aria-label={t.pinRecipe}
+                            aria-pressed={isPinned}
+                        >
+                            <Pin size={18} fill={isPinned ? 'currentColor' : 'none'} aria-hidden="true" />
                         </button>
                     )}
                     {onReplace && (

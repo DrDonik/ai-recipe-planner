@@ -3,6 +3,7 @@ import { API_CONFIG, OPEN_METEO, VALIDATION } from '../constants';
 import { translations } from '../constants/translations';
 import type { PantryItem, MealPlan, Ingredient, Recipe } from '../types';
 import { hasServings } from '../utils/servings';
+import { buildMiniPantry } from '../utils/recipeReplacement';
 import type { Forecast, WeatherCondition } from './weather';
 
 /**
@@ -214,6 +215,11 @@ export interface RecipePromptParams {
    */
   ownRecipes?: string[];
   /**
+   * Recipes the user pinned in the current plan. They stay as they are, so the
+   * model must neither plan them again nor count on the pantry they consume.
+   */
+  keptRecipes?: Recipe[];
+  /**
    * Forecast for the kitchen's location, if one is set and a forecast could
    * be fetched. Passed as structured values, never as a ready-made string, so
    * that nothing from the weather API's response can reach the prompt.
@@ -253,6 +259,7 @@ export const buildRecipePrompt = ({
   styleWishes = [],
   plannedRecipes = [],
   ownRecipes = [],
+  keptRecipes = [],
   weather,
   structuredOutput = false,
 }: RecipePromptParams): string => {
@@ -295,6 +302,17 @@ export const buildRecipePrompt = ({
     ? `MY OWN RECIPES: ${sanitizedOwnRecipes.length} recipe(s) follow between the markers below. Each one MUST be planned as exactly one of the ${meals} meals, in the order given, taking precedence over the requested dishes and over any meal you would choose yourself; if there are more own recipes than meals, plan the first ${meals} and leave the rest out entirely. Transcribe each into the JSON structure rather than writing your own version of the dish: keep its ingredients and the substance of its steps, and do not swap ingredients out, merge recipes or "improve" the method. Applying the RECIPE STRUCTURE rules below is not such an improvement and is expressly wanted here: pulling lead times to the front, repeating amounts in the step, naming strands and adding a doneness cue re-present the method without changing it. A magazine recipe is exactly where that structure is usually missing. If a recipe conflicts with the dietary preference, the recipe wins and stays as written; do not substitute to make it fit. RESCALE every quantity to ${people} people: scale from the serving count the recipe states, or, if it states none, from the most plausible serving count you can infer from its quantities, and name the count you assumed in that recipe's "comments" field. Apply the rescaled amounts both in "ingredients" and to any amount named inside an instruction step, rounded to amounts one would actually measure. Match the ingredients against my pantry and put the IDs of what I already have into "usedIngredients"; everything else the recipe needs goes into "missingIngredients" at the rescaled amount. Keep the recipe's own title, translated into ${language} like the rest of the output.\n${ownRecipeBodies}\n--- END OF MY OWN RECIPES ---`
     : "";
 
+  // What the kept recipes consume is listed rather than subtracted here:
+  // amounts are free text ("1 kg" against "500 g"), and the model can do that
+  // arithmetic where code cannot.
+  const reservedList = keptRecipes
+    .flatMap(recipe => buildMiniPantry(recipe, ingredients))
+    .map((v) => `- ${sanitizeUserInput(v.name)} (${sanitizeUserInput(v.amount)}) [ID: ${v.id}]`)
+    .join("\n");
+  const keptRecipesText = keptRecipes.length > 0
+    ? `ALREADY PLANNED: ${keptRecipes.length} further meal(s) are already fixed and are NOT part of the ${meals} meals you plan: ${keptRecipes.map(r => `"${sanitizeUserInput(r.title)}"`).join("; ")}. Do not plan any of these dishes, or a close variation of one, again.${reservedList ? ` They already use the following amounts of my pantry ingredients. Plan only with what is left of each item, and treat an item as used up where its whole amount is listed here:\n${reservedList}` : ''}`
+    : "";
+
   const sanitizedDiet = sanitizeUserInput(diet, 200);
 
   // Local (not UTC) ISO date, so the season hint stays correct around midnight.
@@ -326,7 +344,7 @@ export const buildRecipePrompt = ({
     DIETARY PREFERENCE: ${sanitizedDiet}
     LANGUAGE: ${language}
     ${contextText}
-    ${styleWishesText}
+    ${styleWishesText}${keptRecipesText ? `\n    ${keptRecipesText}` : ''}
     ${plannedRecipesText}
     ${ownRecipesText}
 
@@ -1185,6 +1203,7 @@ export const generateRecipes = async (
     styleWishes?: string[];
     plannedRecipes?: string[];
     ownRecipes?: string[];
+    keptRecipes?: Recipe[];
     weather?: Forecast;
     errorTranslations?: ErrorTranslations;
     externalSignal?: AbortSignal;
@@ -1196,6 +1215,7 @@ export const generateRecipes = async (
     styleWishes = [],
     plannedRecipes = [],
     ownRecipes = [],
+    keptRecipes = [],
     weather,
     errorTranslations,
     externalSignal,
@@ -1216,6 +1236,7 @@ export const generateRecipes = async (
     styleWishes,
     plannedRecipes,
     ownRecipes,
+    keptRecipes,
     weather,
     structuredOutput: true,
   });
