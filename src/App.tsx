@@ -3,7 +3,7 @@ import { Sparkles } from 'lucide-react';
 import { useWakeLock } from './hooks/useWakeLock';
 import { useGistSync } from './hooks/useGistSync';
 import { useRecipeImage } from './hooks/useRecipeImage';
-import { useRecipeChat } from './hooks/useRecipeChat';
+import { chatKeyFor, useRecipeChat } from './hooks/useRecipeChat';
 import { PantryInput, type PantryInputRef } from './components/PantryInput';
 import { RecipeCard } from './components/RecipeCard';
 import { RecipeChat } from './components/RecipeChat';
@@ -368,7 +368,7 @@ function App() {
       // Entering a standalone view - scroll to top
       window.scrollTo(0, 0);
     } else if (wasSingleView) {
-      // Returning to overview - restore saved position
+      // Returning to overview - restore the position it was last left at
       window.scrollTo(0, savedScrollPositionRef.current);
     }
     prevViewRecipeRef.current = viewRecipe;
@@ -481,6 +481,10 @@ function App() {
     const handlePopState = (e: PopStateEvent) => {
       const state = e.state as FocusViewState | null;
       const { recipe, shoppingList } = state?.focusView ? state : parseSharedUrlParams();
+      // Forward leaves the overview without passing through openRecipeView.
+      if ((recipe || shoppingList) && !prevViewRecipeRef.current && !prevViewShoppingListRef.current) {
+        savedScrollPositionRef.current = window.scrollY;
+      }
       setViewRecipe(recipe);
       setViewShoppingList(shoppingList);
       // The cost question does not name its recipe, so it must not outlive the
@@ -896,7 +900,10 @@ function App() {
           />
         </div>
         {canChat && (
+          // Keyed: history can swap one recipe for another, and an unsent
+          // question belongs to the recipe it was typed under.
           <RecipeChat
+            key={chatKeyFor(viewRecipe)}
             recipe={viewRecipe}
             chat={recipeChat}
             spices={spices}

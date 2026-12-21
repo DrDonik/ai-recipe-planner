@@ -66,8 +66,9 @@ const ABBREVIATED_UNIT = /^(?:hrs?|std|mins?|secs?|sek|seg)$/i;
 
 // A period with the sentence running on after it ("4 Min., dann", "3 Min.
 // mitbraten") belongs to the abbreviation alone. One that also ends the
-// sentence stays outside the chip, whose text the countdown replaces.
-const ABBREVIATION_PERIOD = /\.\s*[\p{Ll}\d,;:]/uy;
+// sentence, also before a numbered step ("5 min.\n2. Serve"), stays outside the
+// chip, whose text the countdown replaces.
+const ABBREVIATION_PERIOD = /\.(?!\s*\d+[.)]\s)\s*[\p{Ll}\d,;:]/uy;
 
 // Punctuation that must not wrap to the next line without its time phrase.
 const TRAILING_PUNCTUATION = /[.,;:!?…)\]]*/y;
