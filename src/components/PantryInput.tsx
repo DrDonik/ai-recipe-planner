@@ -451,7 +451,7 @@ export const PantryInput = forwardRef<PantryInputRef, PantryInputProps>(({
                                         <button
                                             type="button"
                                             onClick={() => startEditingAmount(item)}
-                                            className="shrink-0 max-w-[50%] text-text-muted text-xs bg-white/50 dark:bg-white/10 px-2 py-0.5 rounded-md shadow-sm border border-[var(--glass-border)] hover:border-primary hover:bg-white/70 dark:hover:bg-white/20 transition-colors cursor-pointer"
+                                            className="shrink-0 max-w-[50%] break-words text-text-muted text-xs bg-white/50 dark:bg-white/10 px-2 py-0.5 rounded-md shadow-sm border border-[var(--glass-border)] hover:border-primary hover:bg-white/70 dark:hover:bg-white/20 transition-colors cursor-pointer"
                                             aria-label={`${t.placeholders.amount}: ${shownAmount}. ${t.clickToEdit}`}
                                         >
                                             {shownAmount}

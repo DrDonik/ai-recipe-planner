@@ -30,8 +30,16 @@ import { getModalCount, useModalOpen } from './hooks/useFocusTrap';
 import { useSettings } from './contexts/SettingsContext';
 import { STORAGE_KEYS, URL_PARAMS } from './constants';
 
-/** Marks the history entries that opening a focus view pushes. */
-const FOCUS_VIEW_STATE = { focusView: true };
+/**
+ * State of the history entries that opening a focus view pushes. It carries
+ * what the view shows, so returning to it does not depend on the URL payload
+ * and the size limits that guard shared links.
+ */
+interface FocusViewState {
+  focusView: true;
+  recipe: Recipe | null;
+  shoppingList: Ingredient[] | null;
+}
 
 function App() {
   const pantryInputRef = useRef<PantryInputRef>(null);
@@ -438,7 +446,8 @@ function App() {
     wakeLock.request();
     // Update URL without reload
     const shareUrl = generateShareUrl(URL_PARAMS.RECIPE, recipe);
-    window.history.pushState(FOCUS_VIEW_STATE, '', shareUrl);
+    const state: FocusViewState = { focusView: true, recipe, shoppingList: null };
+    window.history.pushState(state, '', shareUrl);
     // wakeLock.request is a stable useCallback; depending on the wakeLock object
     // itself would needlessly rebuild this handler every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -449,7 +458,8 @@ function App() {
     setViewShoppingList(items);
     // Update URL without reload
     const shareUrl = generateShareUrl(URL_PARAMS.SHOPPING_LIST, items);
-    window.history.pushState(FOCUS_VIEW_STATE, '', shareUrl);
+    const state: FocusViewState = { focusView: true, recipe: null, shoppingList: items };
+    window.history.pushState(state, '', shareUrl);
   }, []);
 
   // The X takes the same way out as the back gesture: it steps back over the
@@ -468,10 +478,14 @@ function App() {
 
   // Back and forward change the URL without a reload; the view follows it.
   useEffect(() => {
-    const handlePopState = () => {
-      const { recipe, shoppingList } = parseSharedUrlParams();
+    const handlePopState = (e: PopStateEvent) => {
+      const state = e.state as FocusViewState | null;
+      const { recipe, shoppingList } = state?.focusView ? state : parseSharedUrlParams();
       setViewRecipe(recipe);
       setViewShoppingList(shoppingList);
+      // The cost question does not name its recipe, so it must not outlive the
+      // view it was asked in.
+      setImageCostRecipe(null);
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
@@ -905,7 +919,9 @@ function App() {
     return (
       <div className="min-h-screen bg-bg-app p-8 flex flex-col items-center justify-center">
         <div className="max-w-4xl w-full">
-          <ShoppingList items={viewShoppingList} isStandaloneView={true} onClose={closeFocusView} />
+          {/* Keyed by content: history can swap one list for another, and the
+              checkmarks are loaded on mount. */}
+          <ShoppingList key={JSON.stringify(viewShoppingList)} items={viewShoppingList} isStandaloneView={true} onClose={closeFocusView} />
         </div>
       </div>
     );

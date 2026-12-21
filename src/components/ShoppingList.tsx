@@ -243,7 +243,7 @@ export const ShoppingList: React.FC<ShoppingListProps> = ({ items, isMinimized =
                                         />
                                         <span className={`font-medium min-w-0 break-words ${isChecked ? 'line-through text-text-muted' : ''}`}>{item.item}</span>
                                     </label>
-                                    <span className="shrink-0 max-w-[50%] text-sm text-text-muted bg-white/50 dark:bg-black/30 rounded text-right px-3 py-1">
+                                    <span className="shrink-0 max-w-[50%] break-words text-sm text-text-muted bg-white/50 dark:bg-black/30 rounded text-right px-3 py-1">
                                         {item.amount}
                                     </span>
                                 </li>

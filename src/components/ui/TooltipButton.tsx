@@ -1,4 +1,4 @@
-import React, { useId, useRef, useState, type ReactNode } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 interface TooltipButtonProps {
     onClick?: () => void;
@@ -33,6 +33,7 @@ export const TooltipButton: React.FC<TooltipButtonProps> = ({
     // Where the default spot — above, centred — would leave the viewport, the
     // tooltip drops below its trigger or shifts sideways instead.
     const [placement, setPlacement] = useState({ below: false, shift: 0 });
+    const [active, setActive] = useState(false);
     const combinedClasses = `${baseButtonClasses} ${className}`.trim();
     // Plenty of callers pass the same string as label and tooltip. Pointing a
     // description at it too would have the screen reader read it out twice.
@@ -98,19 +99,46 @@ export const TooltipButton: React.FC<TooltipButtonProps> = ({
 
     const arm = () => setDismissed(false);
 
-    const show = (e: React.SyntheticEvent<HTMLElement>) => {
-        arm();
+    const place = useCallback(() => {
         const tooltipEl = tooltipRef.current;
-        if (!tooltipEl) return;
+        if (!tooltipEl?.parentElement) return;
         const margin = 8;
-        const trigger = e.currentTarget.getBoundingClientRect();
+        const trigger = tooltipEl.parentElement.getBoundingClientRect();
         const { offsetWidth: width, offsetHeight: height } = tooltipEl;
         const left = trigger.left + trigger.width / 2 - width / 2;
         const maxLeft = document.documentElement.clientWidth - width - margin;
-        setPlacement({
-            below: trigger.top < height + 2 * margin,
-            shift: Math.max(margin, Math.min(left, maxLeft)) - left,
-        });
+        const below = trigger.top < height + 2 * margin;
+        const shift = Math.max(margin, Math.min(left, maxLeft)) - left;
+        setPlacement(prev => (prev.below === below && prev.shift === shift ? prev : { below, shift }));
+    }, []);
+
+    // A tooltip held open by focus travels with the page, so its placement is
+    // kept current while it shows.
+    useEffect(() => {
+        if (!active) return;
+        window.addEventListener('scroll', place, { passive: true });
+        window.addEventListener('resize', place);
+        return () => {
+            window.removeEventListener('scroll', place);
+            window.removeEventListener('resize', place);
+        };
+    }, [active, place]);
+
+    const show = () => {
+        arm();
+        place();
+        setActive(true);
+    };
+
+    // Hover and focus each hold the tooltip open, so losing one of them only
+    // ends it when the other is absent.
+    const handleBlur = (e: React.FocusEvent<HTMLElement>) => {
+        arm();
+        setActive(e.currentTarget.matches(':hover'));
+    };
+    const handleMouseLeave = (e: React.MouseEvent<HTMLElement>) => {
+        arm();
+        setActive(e.currentTarget.matches(':focus-within'));
     };
 
     return (
@@ -118,9 +146,9 @@ export const TooltipButton: React.FC<TooltipButtonProps> = ({
             className={`tooltip-container${dismissed ? ' tooltip-dismissed' : ''}`}
             onKeyDown={handleKeyDown}
             onFocus={show}
-            onBlur={arm}
+            onBlur={handleBlur}
             onMouseEnter={show}
-            onMouseLeave={arm}
+            onMouseLeave={handleMouseLeave}
         >
             {renderElement()}
             <div
