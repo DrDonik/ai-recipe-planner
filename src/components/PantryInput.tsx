@@ -8,7 +8,7 @@ import { useLocalStorage } from '../hooks/useLocalStorage';
 import { useRemovalFocus } from '../hooks/useRemovalFocus';
 import { PanelHeader, UndoToast } from './ui';
 import { PhotoPrivacyDialog } from './PhotoPrivacyDialog';
-import { STORAGE_KEYS, VALIDATION } from '../constants';
+import { DEFAULTS, STORAGE_KEYS, VALIDATION } from '../constants';
 import { downscaleImage } from '../utils/imageDownscale';
 import { identifyIngredientFromImage, IdentifyIngredientError } from '../services/llm';
 
@@ -132,7 +132,7 @@ export const PantryInput = forwardRef<PantryInputRef, PantryInputProps>(({
             const newItem: PantryItem = {
                 id: generateId(),
                 name: name.trim(),
-                amount: amount.trim() || 'some'
+                amount: amount.trim() || DEFAULTS.PANTRY_AMOUNT
             };
             onAddPantryItem(newItem);
             setName('');
@@ -246,7 +246,7 @@ export const PantryInput = forwardRef<PantryInputRef, PantryInputProps>(({
 
     const startEditingAmount = (item: PantryItem) => {
         setEditingItemId(item.id);
-        setEditingAmount(item.amount);
+        setEditingAmount(item.amount === DEFAULTS.PANTRY_AMOUNT ? '' : item.amount);
     };
 
     const cancelEditingAmount = () => {
@@ -374,13 +374,14 @@ export const PantryInput = forwardRef<PantryInputRef, PantryInputProps>(({
                             )
                         )}
                         {pantryItems.map((item, index) => {
+                            const shownAmount = item.amount === DEFAULTS.PANTRY_AMOUNT ? t.unspecifiedAmount : item.amount;
                             const cachedTip = tipsActive ? getTip(item.name) : undefined;
                             const tipLoading = tipsActive && isTipLoading(item.name);
                             const tipError = tipsActive ? getTipError(item.name) : undefined;
                             const tipOpen = openTipForId === item.id && tipsActive;
                             return (
                             <div key={item.id} className="glass-card flex flex-row items-center justify-between p-3 animate-in fade-in slide-in-from-left-2 hover:border-border-hover transition-colors">
-                                <div className="flex flex-row items-center gap-3">
+                                <div className="flex flex-row items-center gap-3 min-w-0">
                                     {tipsActive ? (
                                         <div className="relative">
                                             <button
@@ -433,7 +434,7 @@ export const PantryInput = forwardRef<PantryInputRef, PantryInputProps>(({
                                     ) : (
                                         <div className="w-2 h-2 rounded-full bg-primary shadow-sm shadow-primary/20"></div>
                                     )}
-                                    <span className="font-semibold text-text-main">{item.name}</span>
+                                    <span className="font-semibold text-text-main min-w-0 break-words">{item.name}</span>
                                     {editingItemId === item.id ? (
                                         <input
                                             ref={editAmountInputRef}
@@ -450,10 +451,10 @@ export const PantryInput = forwardRef<PantryInputRef, PantryInputProps>(({
                                         <button
                                             type="button"
                                             onClick={() => startEditingAmount(item)}
-                                            className="text-text-muted text-xs bg-white/50 dark:bg-white/10 px-2 py-0.5 rounded-md shadow-sm border border-[var(--glass-border)] hover:border-primary hover:bg-white/70 dark:hover:bg-white/20 transition-colors cursor-pointer"
-                                            aria-label={`${t.placeholders.amount}: ${item.amount}. ${t.clickToEdit}`}
+                                            className="shrink-0 max-w-[50%] text-text-muted text-xs bg-white/50 dark:bg-white/10 px-2 py-0.5 rounded-md shadow-sm border border-[var(--glass-border)] hover:border-primary hover:bg-white/70 dark:hover:bg-white/20 transition-colors cursor-pointer"
+                                            aria-label={`${t.placeholders.amount}: ${shownAmount}. ${t.clickToEdit}`}
                                         >
-                                            {item.amount}
+                                            {shownAmount}
                                         </button>
                                     )}
                                 </div>
@@ -461,7 +462,7 @@ export const PantryInput = forwardRef<PantryInputRef, PantryInputProps>(({
                                     type="button"
                                     data-remove-entry
                                     onClick={() => { rememberRemoval(index); onRemovePantryItem(item.id); }}
-                                    className="text-danger hover:text-danger-text hover:bg-danger/10 rounded-full p-1.5 transition-colors"
+                                    className="shrink-0 text-danger hover:text-danger-text hover:bg-danger/10 rounded-full p-1.5 transition-colors"
                                     aria-label={`${t.remove}: ${item.name}`}
                                 >
                                     <Trash2 size={16} />

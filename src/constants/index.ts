@@ -156,6 +156,9 @@ export const GIST_API = {
  * Default values for user settings.
  */
 export const DEFAULTS = {
+    /* Stored for a pantry item entered without an amount. It goes into the
+       prompt as is; the UI shows `t.unspecifiedAmount` in its place. */
+    PANTRY_AMOUNT: 'some',
     PEOPLE_COUNT: 2,
     MEALS_COUNT: 3,
     DIET: 'Flexitarian',

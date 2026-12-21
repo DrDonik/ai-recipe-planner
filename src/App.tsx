@@ -30,6 +30,9 @@ import { getModalCount, useModalOpen } from './hooks/useFocusTrap';
 import { useSettings } from './contexts/SettingsContext';
 import { STORAGE_KEYS, URL_PARAMS } from './constants';
 
+/** Marks the history entries that opening a focus view pushes. */
+const FOCUS_VIEW_STATE = { focusView: true };
+
 function App() {
   const pantryInputRef = useRef<PantryInputRef>(null);
   const settingsPanelRef = useRef<SettingsPanelRef>(null);
@@ -435,7 +438,7 @@ function App() {
     wakeLock.request();
     // Update URL without reload
     const shareUrl = generateShareUrl(URL_PARAMS.RECIPE, recipe);
-    window.history.pushState({}, '', shareUrl);
+    window.history.pushState(FOCUS_VIEW_STATE, '', shareUrl);
     // wakeLock.request is a stable useCallback; depending on the wakeLock object
     // itself would needlessly rebuild this handler every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -446,23 +449,37 @@ function App() {
     setViewShoppingList(items);
     // Update URL without reload
     const shareUrl = generateShareUrl(URL_PARAMS.SHOPPING_LIST, items);
-    window.history.pushState({}, '', shareUrl);
+    window.history.pushState(FOCUS_VIEW_STATE, '', shareUrl);
   }, []);
 
-  const clearViewRecipe = useCallback(() => {
+  // The X takes the same way out as the back gesture: it steps back over the
+  // entry that opening the view pushed, so the next Back does not reopen what
+  // was just closed. A shared link has no such entry — stepping back from it
+  // would leave the app — so there the overview is pushed instead.
+  const closeFocusView = useCallback(() => {
     setViewRecipe(null);
-    // clean URL
-    window.history.pushState({}, '', window.location.pathname);
+    setViewShoppingList(null);
+    if (window.history.state?.focusView) {
+      window.history.back();
+    } else {
+      window.history.pushState({}, '', window.location.pathname);
+    }
   }, []);
 
-  const clearViewShoppingList = useCallback(() => {
-    setViewShoppingList(null);
-    // clean URL
-    window.history.pushState({}, '', window.location.pathname);
+  // Back and forward change the URL without a reload; the view follows it.
+  useEffect(() => {
+    const handlePopState = () => {
+      const { recipe, shoppingList } = parseSharedUrlParams();
+      setViewRecipe(recipe);
+      setViewShoppingList(shoppingList);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
   const addPantryItem = useCallback((v: PantryItem) => {
-    setPantryItems(prev => [...prev, v]);
+    // Newest first: the entry shows up right below the input it was typed into.
+    setPantryItems(prev => [v, ...prev]);
   }, [setPantryItems]);
 
   const removePantryItem = useCallback((id: string) => {
@@ -668,7 +685,7 @@ function App() {
     const pendingAppliance = kitchenAppliancesRef.current?.flushPendingInput();
 
     // If there was a pending item, include it in the pantry, style wishes, spicerack or appliances for generation
-    const itemsToUse = pendingItem ? [...pantryItems, pendingItem] : pantryItems;
+    const itemsToUse = pendingItem ? [pendingItem, ...pantryItems] : pantryItems;
     const styleWishesToUse = pendingStyleWish ? [...styleWishes, pendingStyleWish] : styleWishes;
     const plannedRecipesToUse = pendingPlannedRecipe ? [...plannedRecipes, pendingPlannedRecipe] : plannedRecipes;
     const spicesToUse = pendingSpice ? [...spices, pendingSpice] : spices;
@@ -854,7 +871,7 @@ function App() {
             index={0}
             isStandalone
             wakeLock={wakeLock}
-            onClose={clearViewRecipe}
+            onClose={closeFocusView}
             missingIngredientsMinimized={recipeMissingIngredientsMinimized}
             onToggleMissingIngredientsMinimize={handleToggleRecipeMissingIngredientsMinimize}
             onGenerateImage={canGenerateForView ? () => requestRecipeImage(viewRecipe) : undefined}
@@ -888,7 +905,7 @@ function App() {
     return (
       <div className="min-h-screen bg-bg-app p-8 flex flex-col items-center justify-center">
         <div className="max-w-4xl w-full">
-          <ShoppingList items={viewShoppingList} isStandaloneView={true} onClose={clearViewShoppingList} />
+          <ShoppingList items={viewShoppingList} isStandaloneView={true} onClose={closeFocusView} />
         </div>
       </div>
     );

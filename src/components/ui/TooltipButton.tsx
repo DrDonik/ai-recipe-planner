@@ -1,4 +1,4 @@
-import React, { useId, useState, type ReactNode } from 'react';
+import React, { useId, useRef, useState, type ReactNode } from 'react';
 
 interface TooltipButtonProps {
     onClick?: () => void;
@@ -29,6 +29,10 @@ export const TooltipButton: React.FC<TooltipButtonProps> = ({
     // Escape hides a tooltip the pointer or the keyboard is still sitting on
     // (WCAG 1.4.13). The next hover or focus arms it again.
     const [dismissed, setDismissed] = useState(false);
+    const tooltipRef = useRef<HTMLDivElement>(null);
+    // Where the default spot — above, centred — would leave the viewport, the
+    // tooltip drops below its trigger or shifts sideways instead.
+    const [placement, setPlacement] = useState({ below: false, shift: 0 });
     const combinedClasses = `${baseButtonClasses} ${className}`.trim();
     // Plenty of callers pass the same string as label and tooltip. Pointing a
     // description at it too would have the screen reader read it out twice.
@@ -94,17 +98,38 @@ export const TooltipButton: React.FC<TooltipButtonProps> = ({
 
     const arm = () => setDismissed(false);
 
+    const show = (e: React.SyntheticEvent<HTMLElement>) => {
+        arm();
+        const tooltipEl = tooltipRef.current;
+        if (!tooltipEl) return;
+        const margin = 8;
+        const trigger = e.currentTarget.getBoundingClientRect();
+        const { offsetWidth: width, offsetHeight: height } = tooltipEl;
+        const left = trigger.left + trigger.width / 2 - width / 2;
+        const maxLeft = document.documentElement.clientWidth - width - margin;
+        setPlacement({
+            below: trigger.top < height + 2 * margin,
+            shift: Math.max(margin, Math.min(left, maxLeft)) - left,
+        });
+    };
+
     return (
         <div
             className={`tooltip-container${dismissed ? ' tooltip-dismissed' : ''}`}
             onKeyDown={handleKeyDown}
-            onFocus={arm}
+            onFocus={show}
             onBlur={arm}
-            onMouseEnter={arm}
+            onMouseEnter={show}
             onMouseLeave={arm}
         >
             {renderElement()}
-            <div id={tooltipId} role="tooltip" className="tooltip-text">
+            <div
+                ref={tooltipRef}
+                id={tooltipId}
+                role="tooltip"
+                className={`tooltip-text${placement.below ? ' tooltip-below' : ''}`}
+                style={{ '--tooltip-shift': `${placement.shift}px` } as React.CSSProperties}
+            >
                 {tooltip}
             </div>
         </div>

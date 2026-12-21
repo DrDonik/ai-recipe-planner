@@ -18,6 +18,8 @@ interface TimerChipProps {
   followUpMs?: number;
   /** The instruction sentence containing the phrase, used as the timer's label in the tray. */
   label: string;
+  /** Punctuation following the phrase, kept on the chip's line. */
+  trailing: string;
 }
 
 /**
@@ -27,7 +29,7 @@ interface TimerChipProps {
  * Lives inside a step <li> that toggles its own highlight, so clicks/keys are
  * stopped from bubbling to the parent.
  */
-export const TimerChip: React.FC<TimerChipProps> = ({ sourceId, text, durationMs, followUpMs, label }) => {
+export const TimerChip: React.FC<TimerChipProps> = ({ sourceId, text, durationMs, followUpMs, label, trailing }) => {
   const { t } = useSettings();
   const { timers, startTimer, cancelTimer } = useTimers();
 
@@ -75,15 +77,18 @@ export const TimerChip: React.FC<TimerChipProps> = ({ sourceId, text, durationMs
   const colors = `${tone}${done ? ' animate-pulse' : ''}${paused ? ' border-dashed' : ''}`;
 
   return (
-    <button
-      type="button"
-      onClick={handleClick}
-      onKeyDown={handleKeyDown}
-      aria-label={`${spokenTime} — ${done ? t.timers.dismiss : timer ? t.timers.cancel : t.timers.startAria}`}
-      className={`inline-flex items-center gap-1 align-middle rounded-full border px-1.5 py-0.5 mx-0.5 text-[0.85em] font-medium leading-none transition-colors ${colors}`}
-    >
-      {done ? <BellRing size={13} /> : paused ? <Pause size={13} /> : <TimerIcon size={13} />}
-      <span className="tabular-nums">{display}</span>
-    </button>
+    <span className="whitespace-nowrap">
+      <button
+        type="button"
+        onClick={handleClick}
+        onKeyDown={handleKeyDown}
+        aria-label={`${spokenTime} — ${done ? t.timers.dismiss : timer ? t.timers.cancel : t.timers.startAria}`}
+        className={`inline-flex items-center gap-1 align-middle rounded-full border px-1.5 py-0.5 mx-0.5 text-[0.85em] font-medium leading-none transition-colors ${colors}`}
+      >
+        {done ? <BellRing size={13} /> : paused ? <Pause size={13} /> : <TimerIcon size={13} />}
+        <span className="tabular-nums">{display}</span>
+      </button>
+      {trailing}
+    </span>
   );
 };

@@ -15,8 +15,13 @@ export interface TextSegment {
 
 export interface TimerSegment {
   type: 'timer';
-  /** The exact matched text, e.g. "3-4 minutes". Shown on the chip. */
+  /** The matched text, e.g. "3-4 minutes" or "4 Min.". Shown on the chip. */
   text: string;
+  /**
+   * Punctuation directly after the match, possibly empty. Rendered in one
+   * unbreakable run with the chip, or it could wrap to a line of its own.
+   */
+  trailing: string;
   /** Duration in milliseconds. For ranges, the shorter end is used. */
   durationMs: number;
   /**
@@ -55,6 +60,13 @@ const UNIT = [
   'minutes?', 'mins?', 'minuten?', 'minutos?', 'min',
   'seconds?', 'secs?', 'sekunden?', 'segundos?', 'secondes?', 'sek', 'seg', 's',
 ].join('|');
+
+// Units whose period belongs to the abbreviation ("4 Min.") rather than to the
+// sentence. "h" and "s" are symbols and take none.
+const ABBREVIATED_UNIT = /^(?:hrs?|std|mins?|secs?|sek|seg)$/i;
+
+// Punctuation that must not wrap to the next line without its time phrase.
+const TRAILING_PUNCTUATION = /[.,;:!?…)\]]*/y;
 
 const TIMER_REGEX = new RegExp(`(${NUMBER})${RANGE}\\s*(${UNIT})\\b`, 'giu');
 
@@ -196,13 +208,18 @@ export function parseInstruction(text: string | null | undefined): InstructionSe
     if (match.index > lastIndex) {
       segments.push({ type: 'text', text: safeText.slice(lastIndex, match.index) });
     }
-    lastIndex = match.index + matched.length;
+    const end = match.index + matched.length;
+    const text = ABBREVIATED_UNIT.test(unit) && safeText[end] === '.' ? `${matched}.` : matched;
+    TRAILING_PUNCTUATION.lastIndex = match.index + text.length;
+    const trailing = TRAILING_PUNCTUATION.exec(safeText)?.[0] ?? '';
+    lastIndex = match.index + text.length + trailing.length;
     segments.push({
       type: 'timer',
-      text: matched,
+      text,
+      trailing,
       durationMs,
       ...(followUpMs > 0 && { followUpMs }),
-      sentence: extractSentence(safeText, match.index, lastIndex),
+      sentence: extractSentence(safeText, match.index, end),
     });
   }
 
