@@ -103,7 +103,8 @@ function App() {
     setPinnedRecipeIds(prev => prev.includes(recipeId) ? prev.filter(id => id !== recipeId) : [...prev, recipeId]);
   }, [setPinnedRecipeIds]);
 
-  // Read history state or URL params once at mount. Feeds the view initializers below so
+  // Read history state or URL params once at mount. Feeds the view initializers
+  // below so
   // shared-link routing happens on the first render (no double-render). The
   // invalid-data message is raised from an effect instead — see below.
   const [initialSharedData] = useState(readFocusView);
@@ -486,8 +487,17 @@ function App() {
   useEffect(() => {
     const handlePopState = () => {
       const { recipe, shoppingList } = readFocusView();
-      // Forward leaves the overview without passing through openRecipeView.
-      if ((recipe || shoppingList) && !prevViewRecipeRef.current && !prevViewShoppingListRef.current) {
+      const leavesOverview = (recipe || shoppingList) && !prevViewRecipeRef.current && !prevViewShoppingListRef.current;
+      if (leavesOverview) {
+        // An open dialog holds the overview, or its running request would lose
+        // its Cancel button. Return to the overview's entry: views opened in the
+        // app lie ahead of it, a shared link lies behind.
+        if (getModalCount() > 0) {
+          if (window.history.state?.focusView) window.history.back();
+          else window.history.forward();
+          return;
+        }
+        // Forward does not pass through openRecipeView.
         savedScrollPositionRef.current = window.scrollY;
       }
       setViewRecipe(recipe);
@@ -879,20 +889,6 @@ function App() {
     }
   }, [replaceTarget, apiKey, pantryItems, styleWishes, people, diet, language, spices, appliances, t.errors, t.generateError, setMealPlan]);
 
-  // Rendered in every branch: history can switch to a focus view under the
-  // open dialog, and a running replacement must keep its Cancel button. The key
-  // carries the typed preference from one branch to the next.
-  const replaceDialog = replaceTarget && (
-    <ReplaceRecipeDialog
-      key="replace-dialog"
-      recipe={replaceTarget}
-      isLoading={replaceLoading}
-      error={replaceError}
-      onSubmit={handleReplaceSubmit}
-      onCancel={closeReplaceDialog}
-      onCancelGenerate={handleCancelReplace}
-    />
-  );
 
   if (viewRecipe) {
     // Allow image generation in standalone view only when the recipe is part
@@ -930,7 +926,6 @@ function App() {
             appliances={appliances}
           />
         )}
-        {replaceDialog}
         {/* Rendered in both branches: the focus view returns early, and its
             image button asks the same question the grid's does. */}
         {imageCostRecipe && (
@@ -951,7 +946,6 @@ function App() {
               checkmarks are loaded on mount. */}
           <ShoppingList key={JSON.stringify(viewShoppingList)} items={viewShoppingList} isStandaloneView={true} onClose={closeFocusView} />
         </div>
-        {replaceDialog}
       </div>
     );
   }
@@ -975,7 +969,16 @@ function App() {
           onCancel={handleCopyPasteCancel}
         />
       )}
-      {replaceDialog}
+      {replaceTarget && (
+        <ReplaceRecipeDialog
+          recipe={replaceTarget}
+          isLoading={replaceLoading}
+          error={replaceError}
+          onSubmit={handleReplaceSubmit}
+          onCancel={closeReplaceDialog}
+          onCancelGenerate={handleCancelReplace}
+        />
+      )}
 
       <Header
         headerMinimized={headerMinimized}
