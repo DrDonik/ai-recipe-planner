@@ -104,9 +104,8 @@ function App() {
   }, [setPinnedRecipeIds]);
 
   // Read history state or URL params once at mount. Feeds the view initializers
-  // below so
-  // shared-link routing happens on the first render (no double-render). The
-  // invalid-data message is raised from an effect instead — see below.
+  // below so shared-link routing happens on the first render (no double-render).
+  // The invalid-data message is raised from an effect instead — see below.
   const [initialSharedData] = useState(readFocusView);
 
   const [loading, setLoading] = useState(false);
