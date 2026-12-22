@@ -874,6 +874,18 @@ function App() {
     }
   }, [replaceTarget, apiKey, pantryItems, styleWishes, people, diet, language, spices, appliances, t.errors, t.generateError, setMealPlan]);
 
+  // Rendered in every branch: history can switch to a focus view under the
+  // open dialog, and a running replacement must keep its Cancel button.
+  const replaceDialog = replaceTarget && (
+    <ReplaceRecipeDialog
+      recipe={replaceTarget}
+      isLoading={replaceLoading}
+      error={replaceError}
+      onSubmit={handleReplaceSubmit}
+      onCancel={closeReplaceDialog}
+      onCancelGenerate={handleCancelReplace}
+    />
+  );
 
   if (viewRecipe) {
     // Allow image generation in standalone view only when the recipe is part
@@ -910,6 +922,7 @@ function App() {
             appliances={appliances}
           />
         )}
+        {replaceDialog}
         {/* Rendered in both branches: the focus view returns early, and its
             image button asks the same question the grid's does. */}
         {imageCostRecipe && (
@@ -930,6 +943,7 @@ function App() {
               checkmarks are loaded on mount. */}
           <ShoppingList key={JSON.stringify(viewShoppingList)} items={viewShoppingList} isStandaloneView={true} onClose={closeFocusView} />
         </div>
+        {replaceDialog}
       </div>
     );
   }
@@ -953,16 +967,7 @@ function App() {
           onCancel={handleCopyPasteCancel}
         />
       )}
-      {replaceTarget && (
-        <ReplaceRecipeDialog
-          recipe={replaceTarget}
-          isLoading={replaceLoading}
-          error={replaceError}
-          onSubmit={handleReplaceSubmit}
-          onCancel={closeReplaceDialog}
-          onCancelGenerate={handleCancelReplace}
-        />
-      )}
+      {replaceDialog}
 
       <Header
         headerMinimized={headerMinimized}
