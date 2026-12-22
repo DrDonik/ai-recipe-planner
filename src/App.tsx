@@ -486,8 +486,9 @@ function App() {
   useEffect(() => {
     const handlePopState = () => {
       const { recipe, shoppingList } = readFocusView();
-      const leavesOverview = (recipe || shoppingList) && !prevViewRecipeRef.current && !prevViewShoppingListRef.current;
-      if (leavesOverview) {
+      if (!prevViewRecipeRef.current && !prevViewShoppingListRef.current) {
+        // Already on the overview, after the X or the step back below.
+        if (!recipe && !shoppingList) return;
         // An open dialog holds the overview, or its running request would lose
         // its Cancel button. Return to the overview's entry: views opened in the
         // app lie ahead of it, a shared link lies behind.
