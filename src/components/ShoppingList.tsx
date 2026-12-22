@@ -214,7 +214,10 @@ export const ShoppingList: React.FC<ShoppingListProps> = ({ items, isMinimized =
 
             {!isMinimized && (
                 <>
-                    <ul className={`grid grid-cols-1 sm:grid-cols-2 ${isStandaloneView ? 'md:grid-cols-3' : 'xl:grid-cols-3'} gap-3 list-none p-0 m-0`} role="list">
+                    {/* Columns follow the panel's own width, not the viewport's: on a
+                        portrait tablet the list shares the screen with the inputs and is
+                        narrower than on a phone in landscape. */}
+                    <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(17rem,100%),1fr))] gap-3 list-none p-0 m-0" role="list">
                         {items.map((item, i) => {
                             const itemKey = getItemKey(item);
                             const isChecked = checkedItems.has(itemKey);
@@ -230,17 +233,17 @@ export const ShoppingList: React.FC<ShoppingListProps> = ({ items, isMinimized =
                                         }
                                     }}
                                 >
-                                    <label htmlFor={checkboxId} className="flex items-center gap-3 cursor-pointer flex-1" onClick={(e) => e.stopPropagation()}>
+                                    <label htmlFor={checkboxId} className="flex items-center gap-3 cursor-pointer flex-1 min-w-0" onClick={(e) => e.stopPropagation()}>
                                         <input
                                             id={checkboxId}
                                             type="checkbox"
                                             checked={isChecked}
                                             onChange={() => toggleItem(itemKey)}
-                                            className="w-5 h-5 accent-primary rounded cursor-pointer"
+                                            className="w-5 h-5 shrink-0 accent-primary rounded cursor-pointer"
                                         />
-                                        <span className={`font-medium ${isChecked ? 'line-through text-text-muted' : ''}`}>{item.item}</span>
+                                        <span className={`font-medium min-w-0 break-words ${isChecked ? 'line-through text-text-muted' : ''}`}>{item.item}</span>
                                     </label>
-                                    <span className="text-sm text-text-muted bg-white/50 dark:bg-black/30 rounded text-right px-3 py-1">
+                                    <span className="shrink-0 max-w-[50%] break-words text-sm text-text-muted bg-white/50 dark:bg-black/30 rounded text-right px-3 py-1">
                                         {item.amount}
                                     </span>
                                 </li>

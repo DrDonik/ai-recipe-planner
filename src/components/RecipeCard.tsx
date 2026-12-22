@@ -129,7 +129,7 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({ recipe, index, showOpenI
         ? `${servings} ${servings === 1 ? t.servings.one : t.servings.other}`
         : null;
 
-    const pillClass = `flex items-center gap-2 text-primary bg-primary/10 px-3 rounded-full ${isStandalone ? 'h-9' : 'h-8'}`;
+    const pillClass = `flex items-center gap-2 text-primary bg-primary/10 px-3 py-1 rounded-full ${isStandalone ? 'min-h-9' : 'min-h-8'}`;
 
     // Parse each instruction's time phrases once per instruction set, rather
     // than on every render (timer ticks re-render this card frequently).
@@ -203,7 +203,7 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({ recipe, index, showOpenI
                         {recipe.time}
                     </div>
                     {servingsLabel && (
-                        <div className={pillClass}>
+                        <div className={`${pillClass} whitespace-nowrap`}>
                             <Users size={16} />
                             {servingsLabel}
                         </div>
@@ -407,7 +407,7 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({ recipe, index, showOpenI
                             >
                                 {segments.map((seg, si) =>
                                     seg.type === 'timer'
-                                        ? <TimerChip key={si} sourceId={`${recipe.id ?? recipe.title}::${i}::${si}`} text={seg.text} durationMs={seg.durationMs} followUpMs={seg.followUpMs} label={seg.sentence} />
+                                        ? <TimerChip key={si} sourceId={`${recipe.id ?? recipe.title}::${i}::${si}`} text={seg.text} durationMs={seg.durationMs} followUpMs={seg.followUpMs} label={seg.sentence} trailing={seg.trailing} />
                                         : <React.Fragment key={si}>{seg.text}</React.Fragment>
                                 )}
                             </li>

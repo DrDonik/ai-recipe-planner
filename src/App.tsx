@@ -3,7 +3,7 @@ import { Sparkles } from 'lucide-react';
 import { useWakeLock } from './hooks/useWakeLock';
 import { useGistSync } from './hooks/useGistSync';
 import { useRecipeImage } from './hooks/useRecipeImage';
-import { useRecipeChat } from './hooks/useRecipeChat';
+import { chatKeyFor, useRecipeChat } from './hooks/useRecipeChat';
 import { PantryInput, type PantryInputRef } from './components/PantryInput';
 import { RecipeCard } from './components/RecipeCard';
 import { RecipeChat } from './components/RecipeChat';
@@ -29,6 +29,23 @@ import { SettingsPanel, type SettingsPanelRef } from './components/SettingsPanel
 import { getModalCount, useModalOpen } from './hooks/useFocusTrap';
 import { useSettings } from './contexts/SettingsContext';
 import { STORAGE_KEYS, URL_PARAMS } from './constants';
+
+/**
+ * State of the history entries that opening a focus view pushes. It carries
+ * what the view shows, so returning to it does not depend on the URL payload
+ * and the size limits that guard shared links.
+ */
+interface FocusViewState {
+  focusView: true;
+  recipe: Recipe | null;
+  shoppingList: Ingredient[] | null;
+}
+
+/** The view the current history entry stands for: its own state, or the URL of a shared link. */
+const readFocusView = () => {
+  const state = window.history.state as FocusViewState | null;
+  return state?.focusView ? { ...state, hasInvalidData: false } : parseSharedUrlParams();
+};
 
 function App() {
   const pantryInputRef = useRef<PantryInputRef>(null);
@@ -86,10 +103,10 @@ function App() {
     setPinnedRecipeIds(prev => prev.includes(recipeId) ? prev.filter(id => id !== recipeId) : [...prev, recipeId]);
   }, [setPinnedRecipeIds]);
 
-  // Parse URL params once at mount. Feeds the view initializers below so
-  // shared-link routing happens on the first render (no double-render). The
-  // invalid-data message is raised from an effect instead — see below.
-  const [initialSharedData] = useState(parseSharedUrlParams);
+  // Read history state or URL params once at mount. Feeds the view initializers
+  // below so shared-link routing happens on the first render (no double-render).
+  // The invalid-data message is raised from an effect instead — see below.
+  const [initialSharedData] = useState(readFocusView);
 
   const [loading, setLoading] = useState(false);
   const [notification, setNotification] = useState<Notification | null>(null);
@@ -357,7 +374,7 @@ function App() {
       // Entering a standalone view - scroll to top
       window.scrollTo(0, 0);
     } else if (wasSingleView) {
-      // Returning to overview - restore saved position
+      // Returning to overview - restore the position it was last left at
       window.scrollTo(0, savedScrollPositionRef.current);
     }
     prevViewRecipeRef.current = viewRecipe;
@@ -435,7 +452,8 @@ function App() {
     wakeLock.request();
     // Update URL without reload
     const shareUrl = generateShareUrl(URL_PARAMS.RECIPE, recipe);
-    window.history.pushState({}, '', shareUrl);
+    const state: FocusViewState = { focusView: true, recipe, shoppingList: null };
+    window.history.pushState(state, '', shareUrl);
     // wakeLock.request is a stable useCallback; depending on the wakeLock object
     // itself would needlessly rebuild this handler every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -446,23 +464,55 @@ function App() {
     setViewShoppingList(items);
     // Update URL without reload
     const shareUrl = generateShareUrl(URL_PARAMS.SHOPPING_LIST, items);
-    window.history.pushState({}, '', shareUrl);
+    const state: FocusViewState = { focusView: true, recipe: null, shoppingList: items };
+    window.history.pushState(state, '', shareUrl);
   }, []);
 
-  const clearViewRecipe = useCallback(() => {
+  // The X takes the same way out as the back gesture: it steps back over the
+  // entry that opening the view pushed, so the next Back does not reopen what
+  // was just closed. A shared link has no such entry — stepping back from it
+  // would leave the app — so there the overview is pushed instead.
+  const closeFocusView = useCallback(() => {
     setViewRecipe(null);
-    // clean URL
-    window.history.pushState({}, '', window.location.pathname);
+    setViewShoppingList(null);
+    if (window.history.state?.focusView) {
+      window.history.back();
+    } else {
+      window.history.pushState({}, '', window.location.pathname);
+    }
   }, []);
 
-  const clearViewShoppingList = useCallback(() => {
-    setViewShoppingList(null);
-    // clean URL
-    window.history.pushState({}, '', window.location.pathname);
+  // Back and forward change the URL without a reload; the view follows it.
+  useEffect(() => {
+    const handlePopState = () => {
+      const { recipe, shoppingList } = readFocusView();
+      if (!prevViewRecipeRef.current && !prevViewShoppingListRef.current) {
+        // Already on the overview, after the X or the step back below.
+        if (!recipe && !shoppingList) return;
+        // An open dialog holds the overview, or its running request would lose
+        // its Cancel button. Return to the overview's entry: views opened in the
+        // app lie ahead of it, a shared link lies behind.
+        if (getModalCount() > 0) {
+          if (window.history.state?.focusView) window.history.back();
+          else window.history.forward();
+          return;
+        }
+        // Forward does not pass through openRecipeView.
+        savedScrollPositionRef.current = window.scrollY;
+      }
+      setViewRecipe(recipe);
+      setViewShoppingList(shoppingList);
+      // The cost question does not name its recipe, so it must not outlive the
+      // view it was asked in.
+      setImageCostRecipe(null);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
   const addPantryItem = useCallback((v: PantryItem) => {
-    setPantryItems(prev => [...prev, v]);
+    // Newest first: the entry shows up right below the input it was typed into.
+    setPantryItems(prev => [v, ...prev]);
   }, [setPantryItems]);
 
   const removePantryItem = useCallback((id: string) => {
@@ -668,7 +718,7 @@ function App() {
     const pendingAppliance = kitchenAppliancesRef.current?.flushPendingInput();
 
     // If there was a pending item, include it in the pantry, style wishes, spicerack or appliances for generation
-    const itemsToUse = pendingItem ? [...pantryItems, pendingItem] : pantryItems;
+    const itemsToUse = pendingItem ? [pendingItem, ...pantryItems] : pantryItems;
     const styleWishesToUse = pendingStyleWish ? [...styleWishes, pendingStyleWish] : styleWishes;
     const plannedRecipesToUse = pendingPlannedRecipe ? [...plannedRecipes, pendingPlannedRecipe] : plannedRecipes;
     const spicesToUse = pendingSpice ? [...spices, pendingSpice] : spices;
@@ -844,7 +894,8 @@ function App() {
     // Allow image generation in standalone view only when the recipe is part
     // of the user's own meal plan — shared-link views have no persistence
     // target and there's no point letting visitors generate into the void.
-    const isOwnRecipe = !!mealPlan?.recipes.some(r => r.id === viewRecipe.id);
+    // The same goes for a recipe whose deletion is only waiting for its undo.
+    const isOwnRecipe = viewRecipe.id !== pendingDeleteRecipeId && !!mealPlan?.recipes.some(r => r.id === viewRecipe.id);
     const canGenerateForView = canGenerateImages && isOwnRecipe;
     return (
       <div className="min-h-screen bg-bg-app p-8 flex flex-col items-center justify-center">
@@ -854,7 +905,7 @@ function App() {
             index={0}
             isStandalone
             wakeLock={wakeLock}
-            onClose={clearViewRecipe}
+            onClose={closeFocusView}
             missingIngredientsMinimized={recipeMissingIngredientsMinimized}
             onToggleMissingIngredientsMinimize={handleToggleRecipeMissingIngredientsMinimize}
             onGenerateImage={canGenerateForView ? () => requestRecipeImage(viewRecipe) : undefined}
@@ -865,7 +916,10 @@ function App() {
           />
         </div>
         {canChat && (
+          // Keyed: history can swap one recipe for another, and an unsent
+          // question belongs to the recipe it was typed under.
           <RecipeChat
+            key={chatKeyFor(viewRecipe)}
             recipe={viewRecipe}
             chat={recipeChat}
             spices={spices}
@@ -888,7 +942,9 @@ function App() {
     return (
       <div className="min-h-screen bg-bg-app p-8 flex flex-col items-center justify-center">
         <div className="max-w-4xl w-full">
-          <ShoppingList items={viewShoppingList} isStandaloneView={true} onClose={clearViewShoppingList} />
+          {/* Keyed by content: history can swap one list for another, and the
+              checkmarks are loaded on mount. */}
+          <ShoppingList key={JSON.stringify(viewShoppingList)} items={viewShoppingList} isStandaloneView={true} onClose={closeFocusView} />
         </div>
       </div>
     );

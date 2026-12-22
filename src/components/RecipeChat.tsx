@@ -126,6 +126,8 @@ export const RecipeChat: React.FC<RecipeChatProps> = ({ recipe, chat, spices, ap
         <>
             <AnimatePresence>
                 {!isOpen && (
+                    /* Below `md` the card fills the width, so the launcher shrinks
+                       into the margin beside it instead of covering the steps. */
                     <motion.button
                         ref={launcherRef}
                         type="button"
@@ -134,7 +136,7 @@ export const RecipeChat: React.FC<RecipeChatProps> = ({ recipe, chat, spices, ap
                         exit={{ opacity: 0, scale: 0.8 }}
                         onClick={() => setIsOpen(true)}
                         aria-label={t.recipeChat.open}
-                        className={`fixed left-4 z-40 h-14 w-14 rounded-full bg-primary text-text-on-primary shadow-lg hover:bg-primary-hover transition-colors flex items-center justify-center ${STACK_ABOVE_TRAY}`}
+                        className={`fixed left-1 md:left-4 z-40 h-11 w-11 md:h-14 md:w-14 rounded-full bg-primary text-text-on-primary shadow-lg hover:bg-primary-hover transition-colors flex items-center justify-center ${STACK_ABOVE_TRAY}`}
                     >
                         <MessageCircle size={24} />
                         {messages.length > 0 && (
@@ -225,6 +227,7 @@ export const RecipeChat: React.FC<RecipeChatProps> = ({ recipe, chat, spices, ap
                                                         durationMs={segment.durationMs}
                                                         followUpMs={segment.followUpMs}
                                                         label={segment.sentence}
+                                                        trailing={segment.trailing}
                                                     />
                                                     : <React.Fragment key={si}>{segment.text}</React.Fragment>
                                             )

@@ -340,7 +340,12 @@ body {
      where the text may not fit beside the trigger. While hidden, `invisible`
      already keeps it out of the way of everything underneath. */
   .tooltip-text {
-    @apply invisible absolute z-50 bottom-[125%] left-1/2 -ml-[100px] w-[200px] p-2 bg-bg-surface text-text-main text-center text-xs border border-border-base rounded-md shadow-glass opacity-0 transition-opacity duration-300;
+    @apply invisible absolute z-50 bottom-[125%] left-1/2 w-[200px] p-2 bg-bg-surface text-text-main text-center text-xs border border-border-base rounded-md shadow-glass opacity-0 transition-opacity duration-300;
+    margin-left: calc(-100px + var(--tooltip-shift, 0px));
+  }
+
+  .tooltip-text.tooltip-below {
+    @apply top-[125%] bottom-auto;
   }
 
   /* .tooltip-dismissed is set while Escape holds a tooltip closed, and cleared
@@ -359,7 +364,12 @@ body {
 
   .tooltip-text::after {
     content: "";
-    @apply absolute top-full left-1/2 -ml-[5px] border-[5px] border-solid border-t-border-base border-x-transparent border-b-transparent;
+    @apply absolute top-full left-1/2 border-[5px] border-solid border-t-border-base border-x-transparent border-b-transparent;
+    margin-left: calc(-5px - var(--tooltip-shift, 0px));
+  }
+
+  .tooltip-text.tooltip-below::after {
+    @apply top-auto bottom-full border-t-transparent border-b-border-base;
   }
 
   .instruction-step-active {
