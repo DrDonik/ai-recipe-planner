@@ -41,6 +41,12 @@ interface FocusViewState {
   shoppingList: Ingredient[] | null;
 }
 
+/** The view the current history entry stands for: its own state, or the URL of a shared link. */
+const readFocusView = () => {
+  const state = window.history.state as FocusViewState | null;
+  return state?.focusView ? { ...state, hasInvalidData: false } : parseSharedUrlParams();
+};
+
 function App() {
   const pantryInputRef = useRef<PantryInputRef>(null);
   const settingsPanelRef = useRef<SettingsPanelRef>(null);
@@ -97,10 +103,10 @@ function App() {
     setPinnedRecipeIds(prev => prev.includes(recipeId) ? prev.filter(id => id !== recipeId) : [...prev, recipeId]);
   }, [setPinnedRecipeIds]);
 
-  // Parse URL params once at mount. Feeds the view initializers below so
+  // Read history state or URL params once at mount. Feeds the view initializers below so
   // shared-link routing happens on the first render (no double-render). The
   // invalid-data message is raised from an effect instead — see below.
-  const [initialSharedData] = useState(parseSharedUrlParams);
+  const [initialSharedData] = useState(readFocusView);
 
   const [loading, setLoading] = useState(false);
   const [notification, setNotification] = useState<Notification | null>(null);
@@ -478,9 +484,8 @@ function App() {
 
   // Back and forward change the URL without a reload; the view follows it.
   useEffect(() => {
-    const handlePopState = (e: PopStateEvent) => {
-      const state = e.state as FocusViewState | null;
-      const { recipe, shoppingList } = state?.focusView ? state : parseSharedUrlParams();
+    const handlePopState = () => {
+      const { recipe, shoppingList } = readFocusView();
       // Forward leaves the overview without passing through openRecipeView.
       if ((recipe || shoppingList) && !prevViewRecipeRef.current && !prevViewShoppingListRef.current) {
         savedScrollPositionRef.current = window.scrollY;
@@ -875,9 +880,11 @@ function App() {
   }, [replaceTarget, apiKey, pantryItems, styleWishes, people, diet, language, spices, appliances, t.errors, t.generateError, setMealPlan]);
 
   // Rendered in every branch: history can switch to a focus view under the
-  // open dialog, and a running replacement must keep its Cancel button.
+  // open dialog, and a running replacement must keep its Cancel button. The key
+  // carries the typed preference from one branch to the next.
   const replaceDialog = replaceTarget && (
     <ReplaceRecipeDialog
+      key="replace-dialog"
       recipe={replaceTarget}
       isLoading={replaceLoading}
       error={replaceError}
@@ -891,7 +898,8 @@ function App() {
     // Allow image generation in standalone view only when the recipe is part
     // of the user's own meal plan — shared-link views have no persistence
     // target and there's no point letting visitors generate into the void.
-    const isOwnRecipe = !!mealPlan?.recipes.some(r => r.id === viewRecipe.id);
+    // The same goes for a recipe whose deletion is only waiting for its undo.
+    const isOwnRecipe = viewRecipe.id !== pendingDeleteRecipeId && !!mealPlan?.recipes.some(r => r.id === viewRecipe.id);
     const canGenerateForView = canGenerateImages && isOwnRecipe;
     return (
       <div className="min-h-screen bg-bg-app p-8 flex flex-col items-center justify-center">
