@@ -98,6 +98,7 @@ export const translations = {
             send: "Send photo",
         },
         meals: "Meals to plan",
+        pinnedExtra: { one: "(plus 1 pinned)", other: "(plus {n} pinned)" },
         dietOptions: {
             vegan: "Vegan",
             vegetarian: "Vegetarian",
@@ -485,6 +486,7 @@ export const translations = {
             send: "Foto senden",
         },
         meals: "Anzahl Mahlzeiten",
+        pinnedExtra: { one: "(plus 1 angepinnte)", other: "(plus {n} angepinnte)" },
         dietOptions: {
             vegan: "Vegan",
             vegetarian: "Vegetarisch",
@@ -871,6 +873,7 @@ export const translations = {
             send: "Envoyer la photo",
         },
         meals: "Repas à planifier",
+        pinnedExtra: { one: "(plus 1 épinglée)", other: "(plus {n} épinglées)" },
         dietOptions: {
             vegan: "Végétalien",
             vegetarian: "Végétarien",
@@ -1257,6 +1260,7 @@ export const translations = {
             send: "Enviar foto",
         },
         meals: "Comidas a planificar",
+        pinnedExtra: { one: "(más 1 fijada)", other: "(más {n} fijadas)" },
         dietOptions: {
             vegan: "Vegano",
             vegetarian: "Vegetariano",
