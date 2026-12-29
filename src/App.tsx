@@ -1004,6 +1004,7 @@ function App() {
               handleGenerate={handleGenerate}
               onCancelGenerate={handleCancelGenerate}
               notification={notification}
+              pinnedCount={pinnedRecipes.length}
             />
 
             <PantryInput

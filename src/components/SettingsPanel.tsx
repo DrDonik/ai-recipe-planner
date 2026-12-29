@@ -31,6 +31,8 @@ interface SettingsPanelProps {
     handleGenerate: () => void;
     onCancelGenerate: () => void;
     notification: Notification | null;
+    /** Recipes the next generation keeps on top of `meals`. */
+    pinnedCount: number;
 }
 
 export const SettingsPanel = forwardRef<SettingsPanelRef, SettingsPanelProps>(({
@@ -39,7 +41,8 @@ export const SettingsPanel = forwardRef<SettingsPanelRef, SettingsPanelProps>(({
     loading,
     handleGenerate,
     onCancelGenerate,
-    notification
+    notification,
+    pinnedCount
 }, ref) => {
     const { diet, setDiet, styleWishes, setStyleWishes, plannedRecipes, setPlannedRecipes, ownRecipes, setOwnRecipes, people, setPeople, meals, setMeals, apiKey, t } = useSettings();
     const [newStyleWish, setNewStyleWish] = useState('');
@@ -344,20 +347,27 @@ export const SettingsPanel = forwardRef<SettingsPanelRef, SettingsPanelProps>(({
                                 <Salad className="text-secondary" size={24} />
                                 <span>{t.meals}</span>
                             </div>
-                            <div className="flex items-center gap-2 bg-white/50 dark:bg-black/20 rounded-lg p-1 w-max" role="group" aria-labelledby="meals-count-label">
-                                <button
-                                    type="button"
-                                    onClick={() => setMeals(Math.max(1, meals - 1))}
-                                    className="w-8 h-8 flex items-center justify-center rounded bg-white hover:bg-gray-50 shadow-sm text-lg font-bold transition-colors text-gray-900 dark:bg-gray-800 dark:hover:bg-gray-700 dark:text-gray-100"
-                                    aria-label={t.decreaseMeals}
-                                >-</button>
-                                <span className="w-8 text-center font-mono font-semibold text-sm" aria-live="polite">{meals}</span>
-                                <button
-                                    type="button"
-                                    onClick={() => setMeals(Math.min(10, meals + 1))}
-                                    className="w-8 h-8 flex items-center justify-center rounded bg-white hover:bg-gray-50 shadow-sm text-lg font-bold transition-colors text-gray-900 dark:bg-gray-800 dark:hover:bg-gray-700 dark:text-gray-100"
-                                    aria-label={t.increaseMeals}
-                                >+</button>
+                            <div className="flex items-center gap-3">
+                                <div className="flex items-center gap-2 bg-white/50 dark:bg-black/20 rounded-lg p-1 w-max" role="group" aria-labelledby="meals-count-label" aria-describedby={pinnedCount > 0 ? 'meals-pinned-hint' : undefined}>
+                                    <button
+                                        type="button"
+                                        onClick={() => setMeals(Math.max(1, meals - 1))}
+                                        className="w-8 h-8 flex items-center justify-center rounded bg-white hover:bg-gray-50 shadow-sm text-lg font-bold transition-colors text-gray-900 dark:bg-gray-800 dark:hover:bg-gray-700 dark:text-gray-100"
+                                        aria-label={t.decreaseMeals}
+                                    >-</button>
+                                    <span className="w-8 text-center font-mono font-semibold text-sm" aria-live="polite">{meals}</span>
+                                    <button
+                                        type="button"
+                                        onClick={() => setMeals(Math.min(10, meals + 1))}
+                                        className="w-8 h-8 flex items-center justify-center rounded bg-white hover:bg-gray-50 shadow-sm text-lg font-bold transition-colors text-gray-900 dark:bg-gray-800 dark:hover:bg-gray-700 dark:text-gray-100"
+                                        aria-label={t.increaseMeals}
+                                    >+</button>
+                                </div>
+                                {pinnedCount > 0 && (
+                                    <span id="meals-pinned-hint" className="text-sm text-text-muted">
+                                        {pinnedCount === 1 ? t.pinnedExtra.one : t.pinnedExtra.other.replace('{n}', String(pinnedCount))}
+                                    </span>
+                                )}
                             </div>
                         </div>
                     </>
