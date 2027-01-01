@@ -108,7 +108,7 @@ export const URL_PARAMS = {
 export const API_CONFIG = {
     BASE_URL: 'https://generativelanguage.googleapis.com/v1beta/models',
     MODEL: 'gemini-3.6-flash',
-    IMAGE_MODEL: 'gemini-nano-banana-2.1',
+    IMAGE_MODEL: 'gemini-nano-banana-3',
     TIMEOUT_MS: 60000,
     /**
      * Meal-plan generation gets its own budget: its duration scales with the
