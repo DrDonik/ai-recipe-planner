@@ -41,8 +41,8 @@ output per million tokens. An image counts 1,120 tokens; the rest is estimated
 at the text and thinking rate.
 
 By the smoke run the change misses criterion 4 (at most 25 %) by about one
-point, so it was left to the requester. The two measurements disagree only on
-2.1, for which one smoke run reported 1,033 output tokens, fewer than the
+point, so it was left to the requester, who chose to adopt it. The two
+measurements disagree mainly on 2.1, for which one smoke run reported 1,033 output tokens, fewer than the
 1,120 of the image itself. That suggests the streamed usage the smoke test
 reads is incomplete for 2.1; it was not confirmed.
 
