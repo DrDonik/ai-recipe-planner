@@ -9,11 +9,11 @@ read the rest as the record of what was decided and on what evidence.
 | Role | Constant (`src/constants/index.ts`) | Model | Why |
 | --- | --- | --- | --- |
 | Text: meal plans, tips, chat, photo recognition | `API_CONFIG.MODEL` | `gemini-3.6-flash` | Plans of five to six recipes are the common case, so the time a plan takes outweighs refinement in the recipes. Of the stable Flash models it plans fastest at the model's default thinking level. |
-| Recipe images | `API_CONFIG.IMAGE_MODEL` | `gemini-nano-banana-2.1` | Newest stable model of the plain Nano Banana line. |
+| Recipe images | `API_CONFIG.IMAGE_MODEL` | `gemini-nano-banana-3` | Newest stable model of the plain Nano Banana line. |
 
-Announced price change: `gemini-3.6-flash` costs $0.75 / $3.75 per million
-input / output tokens through 2026-12-31 and $1.50 / $7.50 from 2027-01-01
-(Google's "introductory pricing"; the same applies to `gemini-3.8-flash`).
+Since 2027-01-01 `gemini-3.6-flash` costs $1.50 / $7.50 per million input /
+output tokens, twice its introductory price; the same applies to
+`gemini-3.8-flash`.
 
 ## Decisions
 
@@ -21,6 +21,30 @@ Newest first. Whoever closes a model pull request without merging it records
 the rejection here, with the reason and the condition under which the
 candidate should be looked at again; the scheduled task cannot know why a
 person said no, and it skips a rejected candidate until that condition holds.
+
+### 2027-01-01: `gemini-nano-banana-3` adopted for recipe images
+
+Measured with `npm run smoke:models -- --image-runs 3`, and the token split
+with five further calls per model that send the app's own request unstreamed:
+
+| | `gemini-nano-banana-2.1` | `gemini-nano-banana-3` |
+| --- | --- | --- |
+| Recipe image, median | 14.0 s | 9.8 s |
+| Output tokens per image, median, smoke run | 1,190 | 2,383 |
+| Estimated cost per image, smoke run | $0.0342 | $0.0432 (+26 %) |
+| Output tokens per image, median, unstreamed | 2,306 | 2,092 |
+| Estimated cost per image, unstreamed | $0.0426 | $0.0410 (-4 %) |
+| Smoke checks | all passed | all passed |
+
+List prices are identical: $1.50 input, $7.50 text and thinking, $30.00 image
+output per million tokens. An image counts 1,120 tokens; the rest is estimated
+at the text and thinking rate.
+
+By the smoke run the change misses criterion 4 (at most 25 %) by about one
+point, so it was left to the requester, who chose to adopt it. The two
+measurements disagree mainly on 2.1, for which one smoke run reported 1,033 output tokens, fewer than the
+1,120 of the image itself. That suggests the streamed usage the smoke test
+reads is incomplete for 2.1; it was not confirmed.
 
 ### 2026-11-03: `gemini-3.8-flash` rejected
 
